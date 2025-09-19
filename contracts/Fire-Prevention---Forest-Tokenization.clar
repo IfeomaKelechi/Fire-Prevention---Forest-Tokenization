@@ -407,14 +407,64 @@
     (let ((project (unwrap! (get-project project-id) ERR_PROJECT_NOT_FOUND)))
         (asserts! (is-eq tx-sender CONTRACT_OWNER) ERR_UNAUTHORIZED)
         (asserts! (is-eq (get status project) "VALIDATED") ERR_UNAUTHORIZED)
-        
+
         (try! (mint-risk-credits (get owner project) u500))
-        
+
         (map-set projects
             { project-id: project-id }
             (merge project { status: "REWARDED" })
         )
-        
+
         (ok true)
+    )
+)
+
+(define-map token-stakes
+    { staker: principal }
+    { amount: uint, staked-at: uint, last-claim: uint }
+)
+
+(define-public (stake-tokens (amount uint))
+    (let ((current-balance (ft-get-balance fire-prevention-token tx-sender))
+          (existing-stake (default-to { amount: u0, staked-at: u0, last-claim: u0 } (map-get? token-stakes { staker: tx-sender }))))
+        (asserts! (>= current-balance amount) ERR_INSUFFICIENT_BALANCE)
+        (asserts! (> amount u0) ERR_INVALID_AMOUNT)
+        (try! (ft-transfer? fire-prevention-token amount tx-sender (as-contract tx-sender)))
+        (map-set token-stakes
+            { staker: tx-sender }
+            {
+                amount: (+ (get amount existing-stake) amount),
+                staked-at: (if (is-eq (get amount existing-stake) u0) stacks-block-height (get staked-at existing-stake)),
+                last-claim: (if (is-eq (get amount existing-stake) u0) stacks-block-height (get last-claim existing-stake))
+            }
+        )
+        (ok true)
+    )
+)
+
+(define-public (unstake-tokens (amount uint))
+    (let ((stake (unwrap! (map-get? token-stakes { staker: tx-sender }) ERR_INSUFFICIENT_BALANCE)))
+        (asserts! (>= (get amount stake) amount) ERR_INSUFFICIENT_BALANCE)
+        (asserts! (> amount u0) ERR_INVALID_AMOUNT)
+        (try! (as-contract (ft-transfer? fire-prevention-token amount tx-sender tx-sender)))
+        (map-set token-stakes
+            { staker: tx-sender }
+            (merge stake { amount: (- (get amount stake) amount) })
+        )
+        (ok true)
+    )
+)
+
+(define-public (claim-staking-rewards)
+    (let ((stake (unwrap! (map-get? token-stakes { staker: tx-sender }) ERR_INSUFFICIENT_BALANCE))
+          (blocks-staked (- stacks-block-height (get staked-at stake)))
+          (rewards (/ (* (get amount stake) blocks-staked) u1000)))
+        (asserts! (> blocks-staked u0) ERR_INVALID_AMOUNT)
+        (try! (mint-risk-credits tx-sender rewards))
+        (map-set token-stakes
+            { staker: tx-sender }
+            (merge stake { last-claim: stacks-block-height })
+        )
+        (ok rewards)
     )
 )
