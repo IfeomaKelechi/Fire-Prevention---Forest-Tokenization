@@ -26,6 +26,12 @@ This smart contract enables communities and organizations to fund fire preventio
 - Trade credits between participants
 - Reputation system for project validators
 
+### 🚨 Emergency Response Fund
+- Community-driven emergency funding for rapid fire response
+- Contribute STX to build a collective emergency pool
+- Owner-allocated funds for projects in FIRE_DETECTED status
+- Transparent fund tracking and allocation
+
 ## 🛠️ Usage Instructions
 
 ### Creating a Prevention Project
@@ -58,10 +64,25 @@ clarinet console
 
 ### Submitting Fire Damage Claims
 ```bash
-(contract-call? .Fire-Prevention---Forest-Tokenization submit-fire-damage-claim 
+(contract-call? .Fire-Prevention---Forest-Tokenization submit-fire-damage-claim
   u1                                    ; policy ID
   u100000                              ; damage amount
   0x1234567890abcdef1234567890abcdef12345678 ; satellite evidence hash
+)
+```
+
+### Contributing to Emergency Fund
+```bash
+(contract-call? .Fire-Prevention---Forest-Tokenization contribute-to-emergency-fund
+  u50000000   ; amount in microSTX
+)
+```
+
+### Allocating Emergency Funds
+```bash
+(contract-call? .Fire-Prevention---Forest-Tokenization allocate-emergency-funds
+  u1          ; project ID
+  u10000000   ; amount in microSTX
 )
 ```
 
@@ -105,6 +126,7 @@ Query contract data:
 ```bash
 (contract-call? .Fire-Prevention---Forest-Tokenization get-total-projects)
 (contract-call? .Fire-Prevention---Forest-Tokenization get-insurance-pool-balance)
+(contract-call? .Fire-Prevention---Forest-Tokenization get-emergency-response-fund-balance)
 (contract-call? .Fire-Prevention---Forest-Tokenization get-fire-risk-credits 'STXXXXXX...)
 ```
 

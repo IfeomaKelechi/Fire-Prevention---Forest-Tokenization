@@ -14,6 +14,7 @@
 
 (define-data-var total-projects uint u0)
 (define-data-var total-insurance-pool uint u0)
+(define-data-var emergency-response-fund uint u0)
 
 (define-map projects
     { project-id: uint }
@@ -95,6 +96,10 @@
 
 (define-read-only (get-insurance-pool-balance)
     (var-get total-insurance-pool)
+)
+
+(define-read-only (get-emergency-response-fund-balance)
+    (var-get emergency-response-fund)
 )
 
 (define-public (create-prevention-project (location-lat int) (location-lon int) (area-hectares uint) (funding-goal uint))
@@ -390,15 +395,36 @@
 (define-public (emergency-fire-alert (project-id uint) (fire-detected-hash (buff 32)))
     (let ((project (unwrap! (get-project project-id) ERR_PROJECT_NOT_FOUND)))
         (asserts! (is-eq tx-sender CONTRACT_OWNER) ERR_UNAUTHORIZED)
-        
+
         (map-set projects
             { project-id: project-id }
-            (merge project { 
+            (merge project {
                 status: "FIRE_DETECTED",
                 satellite-data-hash: (some fire-detected-hash)
             })
         )
-        
+
+        (ok true)
+    )
+)
+
+(define-public (contribute-to-emergency-fund (amount uint))
+    (begin
+        (asserts! (> amount u0) ERR_INVALID_AMOUNT)
+        (try! (stx-transfer? amount tx-sender (as-contract tx-sender)))
+        (var-set emergency-response-fund (+ (var-get emergency-response-fund) amount))
+        (ok true)
+    )
+)
+
+(define-public (allocate-emergency-funds (project-id uint) (amount uint))
+    (let ((project (unwrap! (get-project project-id) ERR_PROJECT_NOT_FOUND)))
+        (asserts! (is-eq tx-sender CONTRACT_OWNER) ERR_UNAUTHORIZED)
+        (asserts! (is-eq (get status project) "FIRE_DETECTED") ERR_UNAUTHORIZED)
+        (asserts! (>= (var-get emergency-response-fund) amount) ERR_INSUFFICIENT_BALANCE)
+        (asserts! (> amount u0) ERR_INVALID_AMOUNT)
+        (try! (as-contract (stx-transfer? amount tx-sender (get owner project))))
+        (var-set emergency-response-fund (- (var-get emergency-response-fund) amount))
         (ok true)
     )
 )
