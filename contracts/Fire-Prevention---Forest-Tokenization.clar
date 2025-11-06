@@ -66,6 +66,11 @@
     }
 )
 
+(define-map referrals
+    { user: principal }
+    { referrer: (optional principal) }
+)
+
 (define-data-var next-project-id uint u1)
 (define-data-var next-policy-id uint u1)
 (define-data-var next-claim-id uint u1)
@@ -102,6 +107,14 @@
     (var-get emergency-response-fund)
 )
 
+(define-public (set-referrer (referrer principal))
+    (begin
+        (asserts! (not (is-eq referrer tx-sender)) ERR_UNAUTHORIZED)
+        (map-set referrals { user: tx-sender } { referrer: (some referrer) })
+        (ok true)
+    )
+)
+
 (define-public (create-prevention-project (location-lat int) (location-lon int) (area-hectares uint) (funding-goal uint))
     (let ((project-id (var-get next-project-id))
           (risk-score (calculate-risk-score location-lat location-lon area-hectares)))
@@ -134,19 +147,20 @@
 
 (define-public (fund-project (project-id uint) (amount uint))
     (let ((project (unwrap! (get-project project-id) ERR_PROJECT_NOT_FOUND))
-          (tokens-to-mint (calculate-token-reward amount (get risk-score project))))
-        
+          (tokens-to-mint (calculate-token-reward amount (get risk-score project)))
+          (referrer (get referrer (default-to { referrer: none } (map-get? referrals { user: tx-sender })))))
         (asserts! (> amount u0) ERR_INVALID_AMOUNT)
         (asserts! (is-eq (get status project) "FUNDING") ERR_UNAUTHORIZED)
-        
         (try! (stx-transfer? amount tx-sender (as-contract tx-sender)))
         (try! (ft-mint? fire-prevention-token tokens-to-mint tx-sender))
-        
+        (if (is-some referrer)
+            (try! (ft-mint? fire-prevention-token (/ tokens-to-mint u10) (unwrap-panic referrer)))
+            true
+        )
         (map-set projects
             { project-id: project-id }
             (merge project { funding-raised: (+ (get funding-raised project) amount) })
         )
-        
         (map-set project-funders
             { project-id: project-id, funder: tx-sender }
             {
@@ -154,12 +168,10 @@
                 tokens-earned: (+ tokens-to-mint (default-to u0 (get tokens-earned (map-get? project-funders { project-id: project-id, funder: tx-sender }))))
             }
         )
-        
         (if (>= (+ (get funding-raised project) amount) (get funding-goal project))
             (map-set projects { project-id: project-id } (merge project { status: "ACTIVE", funding-raised: (+ (get funding-raised project) amount) }))
             true
         )
-        
         (ok tokens-to-mint)
     )
 )

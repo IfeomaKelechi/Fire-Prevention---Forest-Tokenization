@@ -32,6 +32,12 @@ This smart contract enables communities and organizations to fund fire preventio
 - Owner-allocated funds for projects in FIRE_DETECTED status
 - Transparent fund tracking and allocation
 
+### 👥 Referral System
+- Users can set a referrer to earn bonus tokens when funding projects
+- Referrers receive 10% of the tokens minted to the funder
+- Encourages community growth and participation in fire prevention efforts
+- Self-contained feature that integrates seamlessly with existing funding mechanics
+
 ## 🛠️ Usage Instructions
 
 ### Creating a Prevention Project
